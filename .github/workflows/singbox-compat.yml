@@ -7,6 +7,7 @@ on:
     paths: ['app/singbox-compat/**', '.github/singbox-fixture/**', '.github/workflows/singbox-compat.yml', 'scripts/build-installer.ps1', 'scripts/test-singbox-coexist.ps1']
 permissions:
   contents: read
+  actions: read
 jobs:
   windows:
     runs-on: windows-2025
@@ -76,3 +77,8 @@ jobs:
           name: nekodrop-singbox-compat-win-x64
           path: build/singbox-compat/
           if-no-files-found: error
+  installer:
+    if: github.event_name != 'pull_request'
+    needs: windows
+    uses: ./.github/workflows/build.yml
+    secrets: inherit
