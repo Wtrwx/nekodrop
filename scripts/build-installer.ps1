@@ -132,7 +132,8 @@ $publishArgs = '--self-contained', 'true', '-p:PublishSingleFile=false', '-p:Deb
 $pubSvc = "$repo\build\publish-service"
 $pubCli = "$repo\build\publish-client"
 $pubLink = "$repo\build\publish-flclash-link"
-foreach ($d in $pubSvc, $pubCli, $pubLink) {
+$pubSingBox = "$repo\build\publish-singbox-compat"
+foreach ($d in $pubSvc, $pubCli, $pubLink, $pubSingBox) {
   if (Test-Path $d) { Remove-Item $d -Recurse -Force }
   New-Item -ItemType Directory -Force $d | Out-Null
 }
@@ -143,10 +144,12 @@ if ($LASTEXITCODE -ne 0) { throw 'client publish failed' }
 # The optional Clash TUN watcher (#196) shares the same runtime folder.
 dotnet publish "$repo\app\flclash-link\FlClashLink.csproj" -c Release -r win-x64 -o $pubLink --nologo -v q @publishArgs
 if ($LASTEXITCODE -ne 0) { throw 'Clash egress watcher publish failed' }
+dotnet publish "$repo\app\singbox-compat\SingBoxCompat.csproj" -c Release -r win-x64 -o $pubSingBox --nologo -v q @publishArgs
+if ($LASTEXITCODE -ne 0) { throw 'sing-box coexistence tool publish failed' }
 
 $seen = @{}
 $conflicts = @()
-foreach ($dir in $pubSvc, $pubCli, $pubLink) {
+foreach ($dir in $pubSvc, $pubCli, $pubLink, $pubSingBox) {
   foreach ($f in Get-ChildItem $dir -Recurse -File) {
     $rel = $f.FullName.Substring($dir.Length + 1).ToLowerInvariant()
     $hash = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash
@@ -155,11 +158,15 @@ foreach ($dir in $pubSvc, $pubCli, $pubLink) {
   }
 }
 if ($conflicts.Count -gt 0) {
-  throw "Shared .NET runtime conflict between service, client and Clash watcher (keep package versions aligned): $(($conflicts | Sort-Object -Unique) -join ', ')"
+  throw "Shared .NET runtime conflict between service, client and proxy tools (keep package versions aligned): $(($conflicts | Sort-Object -Unique) -join ', ')"
 }
 Copy-Item "$pubSvc\*" $stage -Recurse -Force
 Copy-Item "$pubCli\*" $stage -Recurse -Force
 Copy-Item "$pubLink\*" $stage -Recurse -Force
+Copy-Item "$pubSingBox\*" $stage -Recurse -Force
+Copy-Item "$repo\docs\SINGBOX.zh-CN.md" "$stage\singbox-compat.md"
+& "$stage\nekodrop-singbox-compat.exe" --selftest
+if ($LASTEXITCODE -ne 0) { throw 'sing-box coexistence self-test failed' }
 # The WPF runtime pack ships satellite resources for 13 languages even though the
 # client lists 7 in SatelliteResourceLanguages (the property does not filter the
 # framework's satellites). Drop the rest: about 8 MB of the installed size.

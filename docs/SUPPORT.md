@@ -13,6 +13,7 @@ English · [简体中文](SUPPORT.zh-CN.md) · [Back to README](../README.en.md)
 | The PC shows up twice on the iPhone | A cached record from an earlier run. Toggle AirDrop on the iPhone |
 | No internet | Tray → **Wi-Fi…**: check you're connected. The network may need a sign-in page or be WPA3-only/802.1X (see above) |
 | Sites stop loading when you enable Clash TUN | [Try automatic outbound interface switching](#follow-nekodrops-connection-automatically) |
+| AirDrop fails with sing-box / reF1nd TUN, or the proxy loses its uplink when nekodrop takes Wi-Fi | [Windows coexistence configuration tool (Chinese guide)](SINGBOX.zh-CN.md) |
 | The Windows Wi-Fi icon disappeared | Expected in *together* mode: nekodrop owns the card. Use **Wi-Fi…**, or switch to *on demand* |
 | An app or game refuses to log in / shows no QR code in *together* mode | Some apps want to see a Windows Wi-Fi adapter, and in *together* mode there is none (nekodrop's adapter is a wired-type one). Switch to *on demand* for those apps ([#33](../../../issues/33)) |
 | Something else | Open an [issue](../../../issues) with the [diagnostic report](#reporting-a-problem-the-diagnostic-report) |

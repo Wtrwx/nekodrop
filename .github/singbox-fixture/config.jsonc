@@ -1,0 +1,25 @@
+{
+  // Exercise the Windows IPv4-only strict-route conflict with a real core.
+  "inbounds": [{
+    "type": "tun",
+    "tag": "tun-in",
+    "interface_name": "sing-box-test",
+    "address": "172.19.0.1/30",
+    "auto_route": true,
+    "strict_route": true,
+    "dns_mode": "hijack",
+    "stack": "mixed",
+    "route_exclude_address": ["10.20.0.0/16"],
+  }],
+  "dns": {
+    "servers": [{"type": "local", "tag": "local"}],
+    "final": "local"
+  },
+  "outbounds": [{"type": "direct", "tag": "direct"}],
+  "route": {
+    "auto_detect_interface": false,
+    "default_interface": "Wi-Fi",
+    "rules": [{"protocol": "dns", "action": "hijack-dns"}],
+    "final": "direct"
+  }
+}

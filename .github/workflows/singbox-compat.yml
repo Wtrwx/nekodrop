@@ -1,0 +1,77 @@
+name: singbox-compat
+on:
+  workflow_dispatch:
+  push:
+    paths: ['app/singbox-compat/**', '.github/singbox-fixture/**', '.github/workflows/singbox-compat.yml', 'scripts/build-installer.ps1', 'docs/SINGBOX.zh-CN.md']
+  pull_request:
+    paths: ['app/singbox-compat/**', '.github/singbox-fixture/**', '.github/workflows/singbox-compat.yml', 'scripts/build-installer.ps1']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        core: ['1.14.6-reF1nd', '1.15.0-alpha.15-reF1nd']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Offline configuration and file-safety regression tests
+        shell: pwsh
+        run: |
+          dotnet run --project app/singbox-compat/SingBoxCompat.csproj -c Release -- --selftest
+          if ($LASTEXITCODE) { throw 'coexistence self-test failed' }
+          $errors = $null
+          [void][Management.Automation.Language.Parser]::ParseFile("$pwd\scripts\build-installer.ps1", [ref]$null, [ref]$errors)
+          if ($errors) { throw ($errors | Out-String) }
+      - name: Publish standalone Windows tool
+        shell: pwsh
+        run: |
+          dotnet publish app/singbox-compat/SingBoxCompat.csproj -c Release -r win-x64 --self-contained true -p:DebugType=none -o build/singbox-compat
+          if ($LASTEXITCODE) { throw 'publish failed' }
+          & build/singbox-compat/nekodrop-singbox-compat.exe --selftest
+          if ($LASTEXITCODE) { throw 'published self-test failed' }
+          Copy-Item docs/SINGBOX.zh-CN.md build/singbox-compat/README.zh-CN.md
+          Copy-Item LICENSE build/singbox-compat/
+      - name: Validate with the actual reF1nd Windows core
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CORE_VERSION: ${{ matrix.core }}
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'core with spaces'
+          New-Item -ItemType Directory -Force $folder | Out-Null
+          $archive = "sing-box-$env:CORE_VERSION-windows-amd64.zip"
+          gh release download "v$env:CORE_VERSION" --repo reF1nd/sing-box-releases --pattern $archive --dir $folder
+          if ($LASTEXITCODE) { throw 'core download failed' }
+          Expand-Archive -LiteralPath (Join-Path $folder $archive) -DestinationPath $folder
+          $cores = @(Get-ChildItem $folder -Filter sing-box.exe -Recurse -File)
+          if ($cores.Count -ne 1) { throw 'expected one core executable' }
+          $core = $cores[0].FullName
+          & $core version
+          $inputConfig = Join-Path $folder 'original config.jsonc'
+          $outputConfig = Join-Path $folder 'prepared config.json'
+          Copy-Item .github/singbox-fixture/config.jsonc $inputConfig
+          $before = (Get-FileHash -LiteralPath $inputConfig -Algorithm SHA256).Hash
+          & build/singbox-compat/nekodrop-singbox-compat.exe $inputConfig $outputConfig --check $core
+          if ($LASTEXITCODE) { throw 'real core rejected coexistence config' }
+          if ((Get-FileHash -LiteralPath $inputConfig -Algorithm SHA256).Hash -ne $before) { throw 'input changed' }
+          $prepared = Get-Content -LiteralPath $outputConfig -Raw | ConvertFrom-Json
+          if (-not $prepared.inbounds[0].strict_route -or $prepared.inbounds[0].address.Count -ne 2) { throw 'strict TUN not made dual stack' }
+          if (-not $prepared.route.auto_detect_interface -or $prepared.route.default_interface) { throw 'uplink detection not enabled' }
+          $prepared.inbounds[0].stack = 'invalid-stack-for-rejection-test'
+          $badInput = Join-Path $folder 'bad config.json'
+          $badOutput = Join-Path $folder 'must not exist.json'
+          $prepared | ConvertTo-Json -Depth 100 | Set-Content -LiteralPath $badInput -Encoding utf8
+          & build/singbox-compat/nekodrop-singbox-compat.exe $badInput $badOutput --check $core
+          if ($LASTEXITCODE -ne 1 -or (Test-Path -LiteralPath $badOutput)) { throw 'invalid configuration was committed' }
+          if (Get-ChildItem $folder -Filter '*.tmp') { throw 'temporary configuration was left behind' }
+      - uses: actions/upload-artifact@v4
+        if: matrix.core == '1.14.6-reF1nd'
+        with:
+          name: nekodrop-singbox-compat-win-x64
+          path: build/singbox-compat/
+          if-no-files-found: error

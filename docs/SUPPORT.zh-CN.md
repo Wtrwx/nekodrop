@@ -13,6 +13,7 @@
 | iPhone 上出现两个电脑 | 之前运行留下的缓存记录，在 iPhone 上把 AirDrop 关掉再打开 |
 | 没网 | 托盘 → **Wi-Fi…**，确认已连接。网络可能需要网页登录，或者是纯 WPA3 / 企业网（见上表） |
 | 打开 FlClash 或 mihomo 的 TUN 后网页连不上 | [将出站网卡设为 nekodrop](#flclash-与-mihomo-tun) |
+| sing-box / reF1nd 开启 TUN 后 AirDrop 失败，或接管 Wi-Fi 后代理断网 | [生成 Windows 共存配置](SINGBOX.zh-CN.md) |
 | Windows 的 Wi-Fi 图标没了 | 同时模式下是正常的：网卡归 nekodrop 管。用 **Wi-Fi…**，或者切到“按需” |
 | 同时模式下某些软件或游戏登录不了、不显示二维码 | 有些软件要求系统里有 Windows 的无线网卡，而同时模式下没有（nekodrop 的网卡是有线类型）。用这类软件时请切到“按需”（[#33](../../../issues/33)） |
 | 其他问题 | 提 [Issue](../../../issues)，并附上[诊断报告](#反馈问题诊断报告) |
@@ -53,6 +54,10 @@ Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' | Format-Table I
 | 使用兼容内核的 Clash 客户端或独立 mihomo | 读取内核配置里已有的本机命名管道或带密钥的本机控制器，支持绝对路径的 `-f`、`-d`、程序目录及常见配置目录。 |
 
 内核需能通过 `/configs` 读取和更新 `interface-name`。原版 Dreamacro Clash v1.18.0 缺少这一能力。各客户端的联动状态保存在 `%LOCALAPPDATA%\nekodrop\flclash-link`。
+
+### sing-box / reF1nd TUN
+
+Windows 的 IPv4-only 严格 TUN 会阻断 AirDrop 所需的 IPv6 连接。安装目录里的 `nekodrop-singbox-compat.exe` 可以生成独立的共存配置：保留严格路由与 DNS 设置，补齐所需的 TUN IPv6 地址、排除链路本地和组播路由，并启用联网网卡自动检测。详见 [共存配置、使用命令与回退](SINGBOX.zh-CN.md)。Clash 出站网卡联动不适用于 sing-box 的控制 API。
 
 ## 出问题了？一键回退
 
