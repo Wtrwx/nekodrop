@@ -2,9 +2,9 @@ name: singbox-compat
 on:
   workflow_dispatch:
   push:
-    paths: ['app/singbox-compat/**', '.github/singbox-fixture/**', '.github/workflows/singbox-compat.yml', 'scripts/build-installer.ps1', 'docs/SINGBOX.zh-CN.md']
+    paths: ['app/singbox-compat/**', '.github/singbox-fixture/**', '.github/workflows/singbox-compat.yml', 'scripts/build-installer.ps1', 'scripts/test-singbox-coexist.ps1', 'docs/SINGBOX.zh-CN.md']
   pull_request:
-    paths: ['app/singbox-compat/**', '.github/singbox-fixture/**', '.github/workflows/singbox-compat.yml', 'scripts/build-installer.ps1']
+    paths: ['app/singbox-compat/**', '.github/singbox-fixture/**', '.github/workflows/singbox-compat.yml', 'scripts/build-installer.ps1', 'scripts/test-singbox-coexist.ps1']
 permissions:
   contents: read
 jobs:
@@ -62,13 +62,14 @@ jobs:
           $prepared = Get-Content -LiteralPath $outputConfig -Raw | ConvertFrom-Json
           if (-not $prepared.inbounds[0].strict_route -or $prepared.inbounds[0].address.Count -ne 2) { throw 'strict TUN not made dual stack' }
           if (-not $prepared.route.auto_detect_interface -or $prepared.route.default_interface) { throw 'uplink detection not enabled' }
-          $prepared.inbounds[0].stack = 'invalid-stack-for-rejection-test'
+          $prepared.outbounds[0].type = 'invalid-outbound-for-rejection-test'
           $badInput = Join-Path $folder 'bad config.json'
           $badOutput = Join-Path $folder 'must not exist.json'
           $prepared | ConvertTo-Json -Depth 100 | Set-Content -LiteralPath $badInput -Encoding utf8
           & build/singbox-compat/nekodrop-singbox-compat.exe $badInput $badOutput --check $core
           if ($LASTEXITCODE -ne 1 -or (Test-Path -LiteralPath $badOutput)) { throw 'invalid configuration was committed' }
           if (Get-ChildItem $folder -Filter '*.tmp') { throw 'temporary configuration was left behind' }
+          .\scripts\test-singbox-coexist.ps1 -Core $core -Tool "$pwd\build\singbox-compat\nekodrop-singbox-compat.exe" -Directory $folder
       - uses: actions/upload-artifact@v4
         if: matrix.core == '1.14.6-reF1nd'
         with:

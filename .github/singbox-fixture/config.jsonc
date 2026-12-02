@@ -8,7 +8,7 @@
     "auto_route": true,
     "strict_route": true,
     "dns_mode": "hijack",
-    "stack": "mixed",
+    "stack": "system",
     "route_exclude_address": ["10.20.0.0/16"],
   }],
   "dns": {

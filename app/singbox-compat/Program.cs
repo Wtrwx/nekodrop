@@ -6,6 +6,8 @@ using System.Text.Json;
 
 namespace NekoDrop.SingBoxCompat;
 
+sealed class CoreCheckException(string message) : IOException(message);
+
 static class Program
 {
     static async Task<int> Main(string[] args)
@@ -34,7 +36,7 @@ static class Program
         {
             // Do not echo source JSON or core output: it can contain credentials.
             Console.Error.WriteLine($"Could not create a coexistence configuration ({ex.GetType().Name}).");
-            if (ex is InvalidDataException) Console.Error.WriteLine(ex.Message);
+            if (ex is InvalidDataException or CoreCheckException) Console.Error.WriteLine(ex.Message);
             Console.Error.WriteLine("Check input/output paths, use a new output filename, and validate the source with your sing-box core.");
             return 1;
         }
@@ -79,10 +81,10 @@ static class Program
         catch (OperationCanceledException)
         {
             try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
-            throw new IOException("sing-box check timed out.");
+            throw new CoreCheckException("sing-box check timed out.");
         }
         await Task.WhenAll(stdout, stderr);
-        if (process.ExitCode != 0) throw new IOException("The sing-box core rejected the generated configuration.");
+        if (process.ExitCode != 0) throw new CoreCheckException("The sing-box core rejected the generated configuration. To inspect its diagnostic locally, generate without --check, then run sing-box check -c on that copy.");
     }
 
     static int Usage()

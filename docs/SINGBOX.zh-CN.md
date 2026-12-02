@@ -64,7 +64,7 @@
 dotnet run --project app\singbox-compat\SingBoxCompat.csproj -- --selftest
 ```
 
-`singbox-compat` workflow 在 Windows 上执行这些测试、使用真实 reF1nd 核心校验生成配置并发布独立工具。完整安装包构建也会执行该工具的自检。
+`singbox-compat` workflow 在 Windows 上执行这些测试、使用真实 reF1nd 核心校验生成配置并发布独立工具。它还在隔离测试路由、禁用 DNS 改动的条件下实际启动 TUN，检查原 IPv4-only 严格配置会创建全局 IPv6 阻断过滤器、生成的配置不再创建该过滤器。完整安装包构建也会执行工具的离线自检。
 
 实际收发还需要支持的无线网卡与苹果设备。用新配置在 Windows 上分别验证：
 
