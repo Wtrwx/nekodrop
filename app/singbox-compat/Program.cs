@@ -10,7 +10,7 @@ sealed class CoreCheckException(string message) : IOException(message);
 
 static class Program
 {
-    static async Task<int> Main(string[] args)
+    internal static async Task<int> Main(string[] args)
     {
         if (args is ["--selftest"]) return await ConfigSelfTest.Run();
         if (args.Length < 2 || args[0].StartsWith("--", StringComparison.Ordinal)) return Usage();
@@ -31,7 +31,7 @@ static class Program
             Console.WriteLine("Load this copy in sing-box and restart the core. Keep the original configuration to roll back.");
             return 0;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or
                                       InvalidOperationException or ArgumentException or Win32Exception)
         {
             // Do not echo source JSON or core output: it can contain credentials.

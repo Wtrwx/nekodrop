@@ -140,6 +140,21 @@ static class ConfigSelfTest
             await FileReject(checkedOutput, "missing core fails before output is committed", Path.Combine(directory, "missing-core.exe"));
             Check(!File.Exists(checkedOutput) && !Directory.GetFiles(directory, "*.tmp").Any(), "failed core validation leaves no output or temporary config");
             Check(await File.ReadAllTextAsync(input) == Source && await File.ReadAllTextAsync(output) == prepared.Json, "rejected writes preserve both existing files");
+
+            string invalidInput = Path.Combine(directory, "unsupported.json");
+            string invalidOutput = Path.Combine(directory, "unsupported-output.json");
+            await File.WriteAllTextAsync(invalidInput, """{"secret":"fixture-private-key"}""");
+            var savedError = Console.Error;
+            using var diagnostic = new StringWriter();
+            int exit;
+            try
+            {
+                Console.SetError(diagnostic);
+                exit = await Program.Main([invalidInput, invalidOutput]);
+            }
+            finally { Console.SetError(savedError); }
+            Check(exit == 1 && !File.Exists(invalidOutput), "unsupported CLI input returns a controlled failure without output");
+            Check(diagnostic.ToString().Contains("No TUN") && !diagnostic.ToString().Contains("fixture-private-key"), "CLI validation diagnostic is actionable and does not echo config secrets");
         }
         finally { Directory.Delete(directory, recursive: true); }
 
