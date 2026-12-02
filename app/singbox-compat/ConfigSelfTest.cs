@@ -53,6 +53,23 @@ static class ConfigSelfTest
         Check(!string.Join('\n', prepared.Changes.Concat(prepared.Warnings)).Contains("fixture-secret"), "reports contain no credentials");
         Check(SingBoxConfig.Prepare(prepared.Json).Json == prepared.Json, "repeated preparation is idempotent");
 
+        foreach (string name in new[] { "awdl0", "NEKODROP", "nekodrop-tap", "nekodrop-tap-backup" })
+        {
+            var conflicting = With(r => Tun(r)["interface_name"] = name);
+            Check(Tun(Read(SingBoxConfig.Prepare(conflicting).Json))["interface_name"]!.GetValue<string>() == "sing-box-nekodrop", "reserved adapter name avoided: " + name);
+        }
+        var occupied = With(r =>
+        {
+            Tun(r)["interface_name"] = "awdl0";
+            r["inbounds"]!.AsArray().Add(new JsonObject
+            {
+                ["type"] = "tun", ["interface_name"] = "SING-BOX-NEKODROP", ["auto_route"] = false, ["address"] = "fd42::1/126",
+            });
+        });
+        Check(Tun(Read(SingBoxConfig.Prepare(occupied).Json))["interface_name"]!.GetValue<string>() == "sing-box-nekodrop-2", "replacement name avoids existing config interfaces");
+        var normalName = With(r => Tun(r)["interface_name"] = "my-proxy-tun");
+        Check(Tun(Read(SingBoxConfig.Prepare(normalName).Json))["interface_name"]!.GetValue<string>() == "my-proxy-tun", "unrelated adapter name preserved");
+
         var dual = With(r => Tun(r)["address"] = new JsonArray("172.19.0.1/30", "fd42::1/126"));
         Check(Tun(Read(SingBoxConfig.Prepare(dual).Json))["address"]!.ToJsonString() == Tun(Read(dual))["address"]!.ToJsonString(), "custom IPv6 address preserved");
         var relaxed = """{"inbounds":[{"type":"tun","auto_route":true,"address":"172.19.0.1/30","strict_route":false}]}""";

@@ -13,6 +13,7 @@ static class SingBoxConfig
     // Exclude these at the OS routing layer. A sing-box "direct" outbound cannot
     // reconstruct the interface scope of an AWDL link-local connection.
     internal static readonly string[] LocalRoutes = ["169.254.0.0/16", "224.0.0.0/4", "fe80::/10", "ff00::/8"];
+    static readonly string[] ReservedNames = ["awdl0", "nekodrop", "nekodrop-tap", "nekodrop-tap-backup"];
     static readonly string[] BindingFields = ["bind_interface", "inet4_bind_address", "inet6_bind_address"];
 
     internal static PreparedConfig Prepare(string source, bool resetBindings = false)
@@ -30,6 +31,8 @@ static class SingBoxConfig
 
         var changes = new List<string>();
         var warnings = new List<string>();
+        var interfaceNames = inbounds.OfType<JsonObject>().Select(i => i["interface_name"]?.GetValue<string>())
+            .Where(name => name is not null).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // Reserve existing TUN and endpoint prefixes before selecting a new ULA.
         var used = new List<(IPAddress Address, int Bits)>();
         foreach (var group in new[] { "inbounds", "endpoints" })
@@ -41,6 +44,14 @@ static class SingBoxConfig
         for (int index = 0; index < tunnels.Length; index++)
         {
             var tun = tunnels[index];
+            if (tun["interface_name"]?.GetValue<string>() is { } name && ReservedNames.Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                string replacement = "sing-box-nekodrop";
+                for (int suffix = 2; interfaceNames.Contains(replacement); suffix++) replacement = $"sing-box-nekodrop-{suffix}";
+                tun["interface_name"] = replacement;
+                interfaceNames.Add(replacement);
+                changes.Add($"TUN #{index + 1}: renamed to {replacement} to avoid nekodrop's adapter names.");
+            }
             if (new[] { "inet4_address", "inet6_address", "inet4_route_address", "inet6_route_address",
                         "inet4_route_exclude_address", "inet6_route_exclude_address" }.Any(tun.ContainsKey))
                 throw new InvalidDataException("Migrate legacy TUN address fields to address / route_address / route_exclude_address first (sing-box 1.12+).");

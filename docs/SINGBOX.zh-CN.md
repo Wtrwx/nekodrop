@@ -30,6 +30,7 @@
 ## 自动调整的内容
 
 - 保留 `strict_route`、DNS 劫持方式、节点、分流规则、端口和 TUN 栈。
+- 避免与 nekodrop 的网卡同名：如果代理 TUN 名称误设为 `awdl0`、`nekodrop`、`nekodrop-tap` 或 `nekodrop-tap-backup`，改用未被配置内其他 TUN 占用的 `sing-box-nekodrop` 名称。
 - 对 `auto_route: true`、`strict_route: true` 且只有 IPv4 的 TUN，补充一个 ULA IPv6 `/126` 地址。已有的 IPv6 地址保留；分配时避开配置中其他 TUN 和 endpoint 的地址段。非严格路由的 IPv4-only TUN 不额外开启 IPv6。
 - 合并 `route_exclude_address`，加入 `fe80::/10`、`ff00::/8`、`169.254.0.0/16`、`224.0.0.0/4`，让 AirDrop 链路本地通信和局域网组播留在原接口。
 - 设置 `route.auto_detect_interface: true` 并移除 `route.default_interface`，让内核随 Windows 默认联网网卡切换，涵盖 nekodrop station TAP、Windows 原生 Wi-Fi 和有线网络。
@@ -64,7 +65,7 @@
 dotnet run --project app\singbox-compat\SingBoxCompat.csproj -- --selftest
 ```
 
-`singbox-compat` workflow 在 Windows 上执行这些测试、使用真实 reF1nd 核心校验生成配置并发布独立工具。它还在隔离测试路由、禁用 DNS 改动的条件下实际启动 TUN，检查原 IPv4-only 严格配置会创建全局 IPv6 阻断过滤器、生成的配置不再创建该过滤器。完整安装包构建也会执行工具的离线自检。
+`singbox-compat` workflow 在 Windows 上执行这些测试、使用真实 reF1nd 核心校验生成配置并发布独立工具。它还在隔离测试路由、禁用 DNS 改动的条件下同时启动两块独立的 Wintun 网卡，分别承担代理 TUN 与 IPv6-only 本地接口的角色，检查原 IPv4-only 严格配置会创建全局 IPv6 阻断过滤器、生成的配置不再创建该过滤器。第二块接口只验证多 Wintun 实例共存，不模拟 AWDL 无线电或真实 AirDrop。完整安装包构建也会执行工具的离线自检。
 
 实际收发还需要支持的无线网卡与苹果设备。用新配置在 Windows 上分别验证：
 
